@@ -2,6 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CoC Progress Analyzer</title>
 <style>
 :root {
@@ -33,7 +34,7 @@ body {
 }
 
 .container {
-  max-width: 980px;
+  width: min(100%, 1060px);
   margin: 0 auto;
   background: linear-gradient(180deg, rgba(13, 22, 38, 0.9), rgba(10, 16, 30, 0.92));
   border: 1px solid rgba(98, 126, 168, 0.22);
@@ -45,7 +46,7 @@ body {
 
 .header { margin-bottom: 2rem; }
 .header h1 {
-  font-size: 32px;
+  font-size: clamp(1.6rem, 3.2vw, 2rem);
   margin-bottom: 8px;
   color: #f2f7ff;
   letter-spacing: 0.2px;
@@ -146,7 +147,7 @@ body {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
   margin-bottom: 2rem;
 }
@@ -178,7 +179,7 @@ body {
 }
 .equipment-filters {
   display: grid;
-  grid-template-columns: 1fr 220px;
+  grid-template-columns: 1fr minmax(180px, 240px);
   gap: 10px;
   margin-bottom: 1.5rem;
 }
@@ -253,15 +254,44 @@ body {
 .priority-title { font-weight: 600; color: #ffd193; margin-bottom: 4px; }
 .priority-text { font-size: 13px; color: #d9c6ab; }
 
+@media (max-width: 980px) {
+  body { padding: 14px; }
+  .container { padding: 1.25rem; border-radius: 14px; }
+}
+
 @media (max-width: 760px) {
   body { padding: 12px; }
   .container { padding: 1rem; border-radius: 12px; }
   .header h1 { font-size: 26px; }
-  .paste-actions button { width: 100%; }
+  .paste-actions { flex-wrap: wrap; }
+  .paste-actions button { width: auto; flex: 1 1 160px; }
+  #upload-status { width: 100%; }
   .village-filter { flex-wrap: wrap; gap: 10px; }
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 6px;
+  }
+  .tab-btn {
+    white-space: nowrap;
+    flex: 0 0 auto;
+    padding: 10px 12px;
+  }
   .item-header { align-items: flex-start; flex-direction: column; }
   .item-stats { flex-direction: column; }
   .equipment-filters { grid-template-columns: 1fr; }
+  .search-box,
+  .equipment-hero-filter {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .container { padding: 0.85rem; }
+  .stat-value { font-size: 24px; }
+  .item-card { padding: 0.95rem; }
 }
 </style>
 </head>
