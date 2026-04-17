@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>CoC Progress Analyzer</title>
+<style>
+:root {
+  --bg-a: #080d17;
+  --bg-b: #101a2b;
+  --panel: rgba(12, 19, 34, 0.82);
+  --panel-2: rgba(18, 28, 47, 0.9);
+  --border: #26354f;
+  --text: #e8eefc;
+  --muted: #93a3c4;
+  --accent: #2ea7ff;
+  --accent-2: #6dd5ff;
+  --good: #43d17e;
+  --warn: #ffb347;
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: "Segoe UI", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 12% 8%, rgba(55, 150, 255, 0.28), transparent 36%),
+    radial-gradient(circle at 90% 0%, rgba(38, 217, 196, 0.2), transparent 34%),
+    linear-gradient(160deg, var(--bg-a), var(--bg-b));
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.container {
+  max-width: 980px;
+  margin: 0 auto;
+  background: linear-gradient(180deg, rgba(13, 22, 38, 0.9), rgba(10, 16, 30, 0.92));
+  border: 1px solid rgba(98, 126, 168, 0.22);
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
+}
+
+.header { margin-bottom: 2rem; }
+.header h1 {
+  font-size: 32px;
+  margin-bottom: 8px;
+  color: #f2f7ff;
+  letter-spacing: 0.2px;
+}
+.header p { color: var(--muted); font-size: 14px; margin-bottom: 1rem; }
+.quick-hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+.paste-actions button {
+  padding: 9px 16px;
+  background: linear-gradient(135deg, #1284ff, #29b4ff);
+  color: #f4f9ff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: transform 0.15s ease, filter 0.2s ease;
+}
+.paste-actions .secondary-btn {
+  background: rgba(125, 151, 191, 0.2);
+  border: 1px solid rgba(125, 151, 191, 0.35);
+}
+.paste-actions button:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+#upload-status { font-size: 12px; color: var(--muted); }
+
+.paste-box { margin-top: -0.5rem; margin-bottom: 1.5rem; }
+#json-paste {
+  width: 100%;
+  min-height: 130px;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  color: #d9e6ff;
+  background: var(--panel-2);
+  margin-bottom: 10px;
+  outline: none;
+}
+#json-paste:focus,
+.search-box:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(46, 167, 255, 0.2);
+}
+
+.paste-actions { display: flex; gap: 10px; align-items: center; }
+
+.village-filter {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 1rem;
+  font-size: 14px;
+  color: var(--muted);
+}
+.village-filter strong { color: #d9e6ff; }
+.village-filter label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.village-filter input { accent-color: var(--accent); }
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid rgba(98, 126, 168, 0.25);
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+.tab-btn {
+  background: transparent;
+  border: none;
+  padding: 12px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+.tab-btn:hover { color: #e2ecff; }
+.tab-btn.active {
+  color: var(--accent-2);
+  border-bottom-color: var(--accent);
+}
+.tab-count {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #c9ddff;
+  background: rgba(46, 167, 255, 0.18);
+  border: 1px solid rgba(46, 167, 255, 0.35);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 2rem;
+}
+.stat-card {
+  background: var(--panel);
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(98, 126, 168, 0.25);
+}
+.stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+.stat-value { font-size: 30px; font-weight: 700; color: #f5f9ff; }
+
+.search-box {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+  margin-bottom: 1.5rem;
+  background: var(--panel-2);
+  color: #e5efff;
+  outline: none;
+}
+.equipment-filters {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 10px;
+  margin-bottom: 1.5rem;
+}
+.equipment-hero-filter {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+  background: var(--panel-2);
+  color: #e5efff;
+  padding: 10px 12px;
+  outline: none;
+}
+.equipment-hero-filter:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(46, 167, 255, 0.2);
+}
+
+.item-card {
+  background: linear-gradient(180deg, rgba(17, 27, 45, 0.88), rgba(14, 22, 38, 0.88));
+  border: 1px solid rgba(98, 126, 168, 0.24);
+  border-radius: 10px;
+  padding: 1.25rem;
+  margin-bottom: 12px;
+}
+.item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+.item-name { font-weight: 600; font-size: 15px; color: #eaf1ff; }
+.item-level {
+  font-size: 13px;
+  background: rgba(44, 160, 255, 0.16);
+  border: 1px solid rgba(55, 171, 255, 0.42);
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #8dd7ff;
+  font-weight: 600;
+}
+
+.progress-bar {
+  height: 8px;
+  background: rgba(127, 152, 188, 0.2);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #1aa3ff, #45df8f);
+  border-radius: 999px;
+}
+
+.item-stats { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); gap: 8px; }
+
+.empty { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+
+.error {
+  color: #ffd5d5;
+  padding: 12px;
+  background: rgba(140, 25, 25, 0.35);
+  border: 1px solid rgba(255, 94, 94, 0.35);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  font-size: 14px;
+}
+
+.priority {
+  background: rgba(255, 167, 53, 0.12);
+  border-left: 4px solid var(--warn);
+  border: 1px solid rgba(255, 179, 71, 0.25);
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+}
+.priority-title { font-weight: 600; color: #ffd193; margin-bottom: 4px; }
+.priority-text { font-size: 13px; color: #d9c6ab; }
+
+@media (max-width: 760px) {
+  body { padding: 12px; }
+  .container { padding: 1rem; border-radius: 12px; }
+  .header h1 { font-size: 26px; }
+  .paste-actions button { width: 100%; }
+  .village-filter { flex-wrap: wrap; gap: 10px; }
+  .item-header { align-items: flex-start; flex-direction: column; }
+  .item-stats { flex-direction: column; }
+  .equipment-filters { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>CoC Progress Analyzer</h1>
+    <p>Paste your CoC JSON to track progress by Home and Builder Base caps.</p>
+    
+    <div class="paste-box">
+      <textarea id="json-paste" placeholder="Or paste JSON here..."></textarea>
+      <div class="paste-actions">
+        <button onclick="loadPastedJson()">Load Pasted JSON</button>
+        <button class="secondary-btn" onclick="clearPastedJson()">Clear</button>
+        <span id="upload-status"></span>
+      </div>
+      <div class="quick-hint">Tip: Press <code>Cmd/Ctrl + Enter</code> to load quickly.</div>
+    </div>
+    
+    <div id="error-msg"></div>
+  </div>
+
+  <div class="village-filter">
+    <strong>Village:</strong>
+    <label><input type="checkbox" id="village-home" checked onchange="onVillageFilterChange()" /> Home</label>
+    <label><input type="checkbox" id="village-builder" checked onchange="onVillageFilterChange()" /> Builder Base</label>
+  </div>
+
+  <div class="tabs" id="tabs" style="display: none;">
+    <button class="tab-btn active" onclick="switchTab(event, 'overview')">Overview <span class="tab-count" id="count-overview">0</span></button>
+    <button class="tab-btn" onclick="switchTab(event, 'heroes')">Heroes <span class="tab-count" id="count-heroes">0</span></button>
+    <button class="tab-btn" onclick="switchTab(event, 'troops')">Troops <span class="tab-count" id="count-troops">0</span></button>
+    <button class="tab-btn" onclick="switchTab(event, 'spells')">Spells <span class="tab-count" id="count-spells">0</span></button>
+    <button class="tab-btn" onclick="switchTab(event, 'equipment')">Equipment <span class="tab-count" id="count-equipment">0</span></button>
+  </div>
+
+  <div id="overview" class="tab-content active">
+    <div id="priority-list"></div>
+    <div class="stats-grid" id="overview-stats"></div>
+  </div>
+
+  <div id="heroes" class="tab-content">
+    <input type="text" id="heroes-search" class="search-box" placeholder="Search heroes..." onkeyup="filterList('heroes')" />
+    <div id="heroes-list"></div>
+  </div>
+
+  <div id="troops" class="tab-content">
+    <input type="text" id="troops-search" class="search-box" placeholder="Search troops..." onkeyup="filterList('troops')" />
+    <div id="troops-list"></div>
+  </div>
+
+  <div id="spells" class="tab-content">
+    <input type="text" id="spells-search" class="search-box" placeholder="Search spells..." onkeyup="filterList('spells')" />
+    <div id="spells-list"></div>
+  </div>
+
+  <div id="equipment" class="tab-content">
+    <div class="equipment-filters">
+      <input type="text" id="equipment-search" class="search-box" placeholder="Search equipment..." onkeyup="applyEquipmentFilters()" />
+      <select id="equipment-hero-filter" class="equipment-hero-filter" onchange="applyEquipmentFilters()">
+        <option value="">All Heroes</option>
+      </select>
+    </div>
+    <div id="equipment-list"></div>
+  </div>
+</div>
+
+<script>
+let gameData = null;
+let selectedVillages = { home: true, builder: true };
+const PASTED_JSON_KEY = 'coc_analyzer_pasted_json_v1';
+
+const maxLevels = {
+  heroes: 40, troops: 12, spells: 12, equipment: 20
+};
+
+const labLevelByTownHall = {
+  3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 8: 6, 9: 7, 10: 8,
+  11: 9, 12: 10, 13: 11, 14: 12, 15: 13, 16: 14, 17: 15, 18: 16
+};
+
+const heroHallLevelByTownHall = {
+  7: 1, 8: 2, 9: 3, 10: 4, 11: 5, 12: 6, 13: 7, 14: 8, 15: 9, 16: 10, 17: 11, 18: 12
+};
+
+const blacksmithLevelByTownHall = {
+  8: 1, 9: 2, 10: 3, 11: 4, 12: 5, 13: 6, 14: 7, 15: 8, 16: 9, 17: 9, 18: 9
+};
+
+const heroMaxByHeroHall = {
+  28000000: [0, 10, 20, 30, 40, 50, 65, 75, 85, 90, 95, 100, 105], // Barbarian King
+  28000001: [0, 0, 10, 30, 40, 50, 65, 75, 85, 90, 95, 100, 105], // Archer Queen
+  28000005: [0, 0, 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95], // Minion Prince
+  28000002: [0, 0, 0, 0, 0, 20, 40, 50, 60, 65, 70, 75, 80], // Grand Warden
+  28000006: [0, 0, 0, 0, 0, 0, 0, 25, 30, 40, 45, 50, 55] // Royal Champion
+};
+
+const troopMaxByLabLevel = {
+  4000000: [0, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 9, 10, 11, 12, 12, 12], // Barbarian
+  4000001: [0, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 9, 10, 11, 12, 13, 14], // Archer
+  4000002: [0, 0, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 12, 13, 14], // Giant
+  4000003: [0, 2, 2, 3, 3, 4, 5, 6, 7, 7, 8, 8, 8, 9, 9, 9, 9], // Goblin
+  4000004: [0, 0, 2, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], // Wall Breaker
+  4000012: [0, 0, 0, 0, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12], // Dragon
+  4000013: [0, 0, 0, 0, 0, 0, 3, 4, 6, 7, 8, 9, 9, 10, 11, 12, 12] // P.E.K.K.A
+};
+
+const spellMaxByLabLevel = {
+  26000000: [0, 2, 3, 4, 4, 4, 5, 6, 7, 8, 9, 9, 9, 10, 11, 12, 12], // Lightning
+  26000001: [0, 0, 2, 2, 3, 4, 5, 6, 7, 7, 7, 8, 8, 9, 10, 11, 11], // Healing
+  26000002: [0, 0, 0, 2, 3, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6], // Rage
+  26000003: [0, 0, 0, 0, 0, 0, 0, 2, 5, 6, 7, 7, 7, 7, 7, 7, 7], // Freeze
+  26000005: [0, 0, 0, 0, 0, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11], // Poison
+  26000009: [0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 5, 6, 7, 8, 8, 8, 8], // Clone
+  26000010: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 4, 5, 6, 6], // Recall
+  26000017: [0, 0, 0, 0, 0, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5, 5], // Jump
+  26000035: [0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 6, 7, 7, 8, 8, 8, 8] // Skeleton
+};
+
+const names = {
+  heroes: { 28000000: 'Barbarian King', 28000001: 'Archer Queen', 28000002: 'Grand Warden', 28000003: 'Battle Machine', 28000004: 'Battle Copter', 28000005: 'Minion Prince', 28000006: 'Royal Champion' },
+  troops: {
+    4000000: 'Barbarian', 4000001: 'Archer', 4000002: 'Giant', 4000003: 'Goblin', 4000004: 'Wall Breaker',
+    4000012: 'Dragon', 4000013: 'P.E.K.K.A', 4000022: 'Goblins', 4000023: 'Wall Breaker lvl2', 4000059: 'Super Troop',
+    4000031: 'Raged Barbarian', 4000032: 'Sneaky Archer', 4000033: 'Boxer Giant', 4000034: 'Beta Minion',
+    4000035: 'Bomber', 4000037: 'Baby Dragon', 4000038: 'Cannon Cart', 4000039: 'Night Witch',
+    4000040: 'Drop Ship', 4000041: 'Power P.E.K.K.A', 4000042: 'Hog Glider', 4000043: 'Electrofire Wizard'
+  },
+  spells: { 26000000: 'Lightning', 26000001: 'Heal', 26000002: 'Rage', 26000003: 'Freeze', 26000005: 'Poison', 26000009: 'Clone', 26000010: 'Dark Spell', 26000011: 'Arrow', 26000016: 'Inferno', 26000017: 'Jump', 26000028: 'Mirror', 26000035: 'Skeleton' },
+  equipment: {}
+};
+
+const singularTypeNames = {
+  heroes: 'hero',
+  troops: 'troop',
+  spells: 'spell',
+  equipment: 'equipment'
+};
+
+const equipmentHeroById = {
+  90000000: 'Barbarian King',
+  90000001: 'Barbarian King',
+  90000002: 'Barbarian King',
+  90000003: 'Barbarian King',
+  90000004: 'Barbarian King',
+  90000005: 'Barbarian King',
+  90000006: 'Archer Queen',
+  90000007: 'Archer Queen',
+  90000008: 'Archer Queen',
+  90000009: 'Archer Queen',
+  90000010: 'Archer Queen',
+  90000011: 'Archer Queen',
+  90000012: 'Grand Warden',
+  90000013: 'Grand Warden',
+  90000014: 'Grand Warden',
+  90000015: 'Grand Warden',
+  90000016: 'Grand Warden',
+  90000017: 'Royal Champion',
+  90000018: 'Royal Champion',
+  90000019: 'Royal Champion',
+  90000020: 'Royal Champion',
+  90000021: 'Royal Champion'
+};
+
+const spellNameAliases = {
+  lightning: 'lightning',
+  heal: 'healing',
+  healing: 'healing',
+  rage: 'rage',
+  poison: 'poison',
+  earthquake: 'earthquake',
+  jump: 'jump',
+  freeze: 'freeze',
+  haste: 'haste',
+  skeleton: 'skeleton',
+  clone: 'clone',
+  bat: 'bat',
+  invisibility: 'invisibility',
+  overgrowth: 'overgrowth',
+  recall: 'recall',
+  iceblock: 'iceblock',
+  revive: 'revive',
+  totem: 'totem'
+};
+
+const spellMaxByTownHallByName = {
+  lightning: { 5: 4, 6: 4, 7: 4, 8: 5, 9: 6, 10: 7, 11: 8, 12: 9, 13: 9, 14: 9, 15: 10, 16: 11, 17: 12, 18: 13 },
+  healing: { 6: 3, 7: 4, 8: 5, 9: 6, 10: 7, 11: 7, 12: 7, 13: 8, 14: 8, 15: 9, 16: 10, 17: 11, 18: 12 },
+  rage: { 7: 4, 8: 5, 9: 5, 10: 5, 11: 5, 12: 6, 13: 6, 14: 6, 15: 6, 16: 6, 17: 6, 18: 6 },
+  poison: { 8: 2, 9: 3, 10: 4, 11: 5, 12: 6, 13: 7, 14: 8, 15: 9, 16: 10, 17: 11, 18: 12 },
+  earthquake: { 8: 2, 9: 3, 10: 4, 11: 5, 12: 5, 13: 5, 14: 6, 15: 6, 16: 7, 17: 7, 18: 8 },
+  jump: { 9: 2, 10: 3, 11: 3, 12: 3, 13: 4, 14: 4, 15: 5, 16: 5, 17: 5, 18: 5 },
+  freeze: { 9: 2, 10: 5, 11: 6, 12: 7, 13: 7, 14: 7, 15: 7, 16: 7, 17: 7, 18: 7 },
+  haste: { 9: 2, 10: 4, 11: 5, 12: 5, 13: 5, 14: 5, 15: 5, 16: 5, 17: 6, 18: 7 },
+  skeleton: { 9: 1, 10: 3, 11: 4, 12: 6, 13: 7, 14: 7, 15: 8, 16: 8, 17: 8, 18: 8 },
+  clone: { 10: 3, 11: 5, 12: 5, 13: 6, 14: 7, 15: 8, 16: 8, 17: 8, 18: 8 },
+  bat: { 10: 3, 11: 4, 12: 5, 13: 5, 14: 5, 15: 6, 16: 6, 17: 7, 18: 8 },
+  invisibility: { 11: 2, 12: 3, 13: 4, 14: 4, 15: 4, 16: 4, 17: 4, 18: 4 },
+  overgrowth: { 12: 2, 13: 2, 14: 3, 15: 3, 16: 4, 17: 4, 18: 4 },
+  recall: { 13: 2, 14: 3, 15: 4, 16: 5, 17: 6, 18: 6 },
+  iceblock: { 14: 2, 15: 3, 16: 4, 17: 5, 18: 5 },
+  revive: { 15: 2, 16: 3, 17: 4, 18: 5 },
+  totem: { 16: 2, 17: 3, 18: 4 }
+};
+
+const heroNameAliases = {
+  'barbarianking': 28000000,
+  'archerqueen': 28000001,
+  'grandwarden': 28000002,
+  'battlemachine': 28000003,
+  'battlecopter': 28000004,
+  'minionprince': 28000005,
+  'royalchampion': 28000006
+};
+
+const troopNameAliases = {
+  'barbarian': 4000000,
+  'archer': 4000001,
+  'giant': 4000002,
+  'goblin': 4000003,
+  'wallbreaker': 4000004,
+  'dragon': 4000012,
+  'pekka': 4000013,
+  'supertroop': 4000059,
+  'ragedbarbarian': 4000031,
+  'sneakyarcher': 4000032,
+  'boxergiant': 4000033,
+  'betaminion': 4000034,
+  'bomber': 4000035,
+  'babydragon': 4000037,
+  'cannoncart': 4000038,
+  'nightwitch': 4000039,
+  'dropship': 4000040,
+  'powerpekka': 4000041,
+  'hogglider': 4000042,
+  'electrofirewizard': 4000043
+};
+
+const equipmentNameAliases = {
+  'barbarianpuppet': 90000000,
+  'ragevial': 90000001,
+  'earthquakeboots': 90000002,
+  'vampstache': 90000003,
+  'giantgauntlet': 90000004,
+  'spikyball': 90000005,
+  'archerpuppet': 90000006,
+  'invisibilityvial': 90000007,
+  'frozenarrow': 90000008,
+  'healerpuppet': 90000009,
+  'actionfigure': 90000010,
+  'magicmirror': 90000011,
+  'eternalbook': 90000012,
+  'lifegem': 90000013,
+  'ragegem': 90000014,
+  'fireball': 90000015,
+  'lavaloonpuppet': 90000016,
+  'royalgem': 90000017,
+  'hogriderpuppet': 90000018,
+  'seekingshield': 90000019,
+  'rocketshield': 90000020,
+  'electroboots': 90000021
+};
+
+const epicEquipmentIds = new Set([
+  90000004, 90000008, 90000010, 90000011, 90000015, 90000016, 90000020, 90000021
+]);
+
+const epicEquipmentNameHints = [
+  'giant gauntlet', 'frozen arrow', 'action figure', 'magic mirror',
+  'fireball', 'lavaloon puppet', 'rocket shield', 'electro boots'
+];
+
+const builderHeroUnlockById = {
+  28000003: 5, // Battle Machine
+  28000004: 8 // Battle Copter
+};
+
+const builderTroopUnlockById = {
+  4000031: 3, // Raged Barbarian
+  4000032: 3, // Sneaky Archer
+  4000033: 3, // Boxer Giant
+  4000034: 4, // Beta Minion
+  4000035: 5, // Bomber
+  4000037: 6, // Baby Dragon
+  4000038: 5, // Cannon Cart
+  4000039: 6, // Night Witch
+  4000040: 7, // Drop Ship
+  4000041: 8, // Power P.E.K.K.A
+  4000042: 9, // Hog Glider
+  4000043: 10 // Electrofire Wizard
+};
+
+const builderTroopMaxByBhById = {
+  // User-validated: Night Witch is maxed at BH6.
+  4000039: { 6: 14, 7: 16, 8: 18, 9: 19, 10: 20 } // Night Witch
+};
+
+function loadPastedJson() {
+  const raw = document.getElementById('json-paste').value.trim();
+  if (!raw) {
+    showStatus('Paste JSON first', 'error');
+    return;
+  }
+  parseAndRender(raw);
+}
+
+function clearPastedJson() {
+  const pasteEl = document.getElementById('json-paste');
+  pasteEl.value = '';
+  localStorage.removeItem(PASTED_JSON_KEY);
+  gameData = null;
+  showStatus('Cleared', 'success');
+  document.getElementById('tabs').style.display = 'none';
+  document.getElementById('priority-list').innerHTML = '';
+  document.getElementById('overview-stats').innerHTML = '';
+  ['heroes', 'troops', 'spells', 'equipment'].forEach(type => {
+    const list = document.getElementById(type + '-list');
+    if (list) list.innerHTML = '';
+  });
+  updateTabCounts();
+}
+
+function parseAndRender(rawJson) {
+  try {
+    gameData = JSON.parse(rawJson);
+    localStorage.setItem(PASTED_JSON_KEY, rawJson);
+    showStatus('Loaded!', 'success');
+    document.getElementById('tabs').style.display = 'flex';
+    renderAll();
+  } catch (err) {
+    showStatus('Invalid JSON', 'error');
+  }
+}
+
+function showStatus(msg, type) {
+  const el = document.getElementById('upload-status');
+  el.textContent = msg;
+  el.style.color = type === 'error' ? '#d32f2f' : '#4caf50';
+}
+
+function renderAll() {
+  renderOverview();
+  renderList('heroes');
+  renderList('troops');
+  renderList('spells');
+  renderList('equipment');
+  updateTabCounts();
+}
+
+function onVillageFilterChange() {
+  const homeChecked = document.getElementById('village-home').checked;
+  const builderChecked = document.getElementById('village-builder').checked;
+
+  // Keep at least one village selected to avoid empty accidental state.
+  if (!homeChecked && !builderChecked) {
+    document.getElementById('village-home').checked = true;
+    selectedVillages = { home: true, builder: false };
+  } else {
+    selectedVillages = { home: homeChecked, builder: builderChecked };
+  }
+
+  if (gameData) renderAll();
+}
+
+function renderOverview() {
+  if (!gameData) return;
+
+  const heroes = getItemsByType('heroes');
+  const troops = getItemsByType('troops');
+  const spells = getItemsByType('spells');
+  const eq = getItemsByType('equipment');
+  const townHallLevel = getTownHallLevel(gameData);
+  const builderHallLevel = getBuilderHallLevel(gameData);
+
+  const heroSummary = summarizeProgressByType('heroes', heroes, townHallLevel, builderHallLevel);
+  const troopSummary = summarizeProgressByType('troops', troops, townHallLevel, builderHallLevel);
+  const spellSummary = summarizeProgressByType('spells', spells, townHallLevel, builderHallLevel);
+  const eqSummary = summarizeProgressByType('equipment', eq, townHallLevel, builderHallLevel);
+
+  const totalRemaining = heroSummary.remaining + troopSummary.remaining + spellSummary.remaining + eqSummary.remaining;
+
+  let priority = '';
+  if (totalRemaining === 0) {
+    priority += `<div class="priority"><div class="priority-title">All selected items are maxed</div><div class="priority-text">No upgrades left for the current Home/Builder filters.</div></div>`;
+  } else {
+    const focus = [heroSummary, troopSummary, spellSummary, eqSummary]
+      .sort((a, b) => b.remaining - a.remaining)[0];
+    if (focus && focus.remaining > 0) {
+      priority += `<div class="priority"><div class="priority-title">Focus: ${focus.label}</div><div class="priority-text">${focus.remaining} levels remaining across ${focus.notMaxed} non-maxed items.</div></div>`;
+    }
+  }
+
+  document.getElementById('priority-list').innerHTML = priority || '';
+
+  const stats = `
+    <div class="stat-card"><div class="stat-label">Current Town Hall Level</div><div class="stat-value">${townHallLevel ?? 'N/A'}</div></div>
+    <div class="stat-card"><div class="stat-label">Builder Base Level</div><div class="stat-value">${builderHallLevel ?? 'N/A'}</div></div>
+    <div class="stat-card"><div class="stat-label">Heroes Maxed</div><div class="stat-value">${heroSummary.maxed}/${heroSummary.total}</div></div>
+    <div class="stat-card"><div class="stat-label">Troops Maxed</div><div class="stat-value">${troopSummary.maxed}/${troopSummary.total}</div></div>
+    <div class="stat-card"><div class="stat-label">Spells Maxed</div><div class="stat-value">${spellSummary.maxed}/${spellSummary.total}</div></div>
+    <div class="stat-card"><div class="stat-label">Equipment Maxed</div><div class="stat-value">${eqSummary.maxed}/${eqSummary.total}</div></div>
+    <div class="stat-card"><div class="stat-label">Total Upgrades Left</div><div class="stat-value">${totalRemaining}</div></div>
+  `;
+  document.getElementById('overview-stats').innerHTML = stats;
+}
+
+function summarizeProgressByType(type, items, townHallLevel, builderHallLevel) {
+  let total = 0;
+  let maxed = 0;
+  let remaining = 0;
+
+  for (const item of items) {
+    const level = getItemLevel(item);
+    const village = getVillageFromItem(type, item);
+    const max = Math.max(1, getItemMaxLevel(type, item, townHallLevel, builderHallLevel, village) || level || 1);
+    total += 1;
+    if (level >= max) {
+      maxed += 1;
+    } else {
+      remaining += (max - level);
+    }
+  }
+
+  return {
+    label: type.charAt(0).toUpperCase() + type.slice(1),
+    total,
+    maxed,
+    notMaxed: Math.max(0, total - maxed),
+    remaining
+  };
+}
+
+function getTownHallLevel(data) {
+  if (!data || typeof data !== 'object') return null;
+
+  const directPaths = [
+    data.townHallLevel,
+    data.townhallLevel,
+    data.town_hall_level,
+    data.townHall,
+    data.townhall,
+    data.playerTownHallLevel,
+    data.player_town_hall_level,
+    data.homeBaseTownHallLevel,
+    data.home_base_town_hall_level,
+    data.player && data.player.townHallLevel,
+    data.player && data.player.town_hall_level,
+    data.homeBase && data.homeBase.townHallLevel,
+    data.home_base && data.home_base.town_hall_level
+  ];
+
+  for (const value of directPaths) {
+    const num = toPositiveInt(value);
+    if (num !== null) return num;
+  }
+
+  const visited = new Set();
+  const stack = [data];
+
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object' || visited.has(node)) continue;
+    visited.add(node);
+
+    if (Array.isArray(node)) {
+      for (const item of node) stack.push(item);
+      continue;
+    }
+
+    const levelFromLabeledObject = extractTownHallLevelFromObject(node);
+    if (levelFromLabeledObject !== null) return levelFromLabeledObject;
+
+    for (const [key, value] of Object.entries(node)) {
+      const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const looksLikeTownHallKey = normalized.includes('townhall') ||
+        normalized === 'thlevel' ||
+        normalized === 'townhall';
+
+      if (looksLikeTownHallKey) {
+        const num = toPositiveInt(value);
+        if (num !== null) return num;
+      }
+
+      if (value && typeof value === 'object') stack.push(value);
+    }
+  }
+
+  return null;
+}
+
+function toPositiveInt(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.round(num);
+}
+
+function extractTownHallLevelFromObject(obj) {
+  const lvl = toPositiveInt(obj.lvl ?? obj.level ?? obj.currentLevel);
+  if (lvl === null) return null;
+
+  const labels = [obj.name, obj.type, obj.building, obj.buildingName, obj.idString]
+    .filter(v => typeof v === 'string')
+    .map(v => v.toLowerCase().replace(/[^a-z0-9]/g, ''));
+
+  if (labels.some(label => label.includes('townhall'))) return lvl;
+  return null;
+}
+
+function getBuilderHallLevel(data) {
+  if (!data || typeof data !== 'object') return null;
+
+  const directPaths = [
+    data.builderHallLevel,
+    data.builderhallLevel,
+    data.builder_hall_level,
+    data.builderHall,
+    data.builderhall,
+    data.builderBaseHallLevel,
+    data.builder_base_hall_level,
+    data.builder && data.builder.hallLevel,
+    data.builder && data.builder.builderHallLevel
+  ];
+
+  for (const value of directPaths) {
+    const num = toPositiveInt(value);
+    if (num !== null) return num;
+  }
+
+  const visited = new Set();
+  const stack = [data];
+
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object' || visited.has(node)) continue;
+    visited.add(node);
+
+    if (Array.isArray(node)) {
+      for (const item of node) stack.push(item);
+      continue;
+    }
+
+    for (const [key, value] of Object.entries(node)) {
+      const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const looksLikeBuilderHallKey = normalized.includes('builderhall') ||
+        normalized === 'bhlevel' ||
+        normalized === 'builderbasehalllevel';
+
+      if (looksLikeBuilderHallKey) {
+        const num = toPositiveInt(value);
+        if (num !== null) return num;
+      }
+
+      if (value && typeof value === 'object') stack.push(value);
+    }
+  }
+
+  return null;
+}
+
+function renderList(type) {
+  if (!gameData) return;
+
+  const items = getItemsByType(type);
+  const townHallLevel = getTownHallLevel(gameData);
+  const builderHallLevel = getBuilderHallLevel(gameData);
+  const list = document.getElementById(type + '-list');
+
+  if (!items.length) {
+    if (type === 'equipment') populateEquipmentHeroFilter([]);
+    list.innerHTML = '<div class="empty">No items</div>';
+    return;
+  }
+
+  if (type === 'equipment') populateEquipmentHeroFilter(items);
+
+  list.innerHTML = items.map((item, index) => {
+    const itemId = getItemId(item);
+    const level = getItemLevel(item);
+    const name = getItemDisplayName(type, item, itemId, index);
+    const ownerHero = type === 'equipment' ? getEquipmentOwnerHero(item, itemId) : '';
+    const village = getVillageFromItem(type, item);
+    const configuredMax = getItemMaxLevel(type, item, townHallLevel, builderHallLevel, village);
+    const max = Math.max(configuredMax || 1, level);
+    const pct = Math.min(100, Math.round((level / max) * 100));
+    const remaining = Math.max(0, max - level);
+    const isMaxed = level >= max;
+    return `
+      <div class="item-card" data-name="${name.toLowerCase()}" data-hero="${String(ownerHero || '').toLowerCase()}">
+        <div class="item-header">
+          <span class="item-name">${name}</span>
+          <span class="item-level">Lvl ${level}/${max}</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width: ${pct}%"></div></div>
+        <div class="item-stats">
+          <span>${isMaxed ? 'MAXED' : `${pct}% complete`}</span>
+          <span>${isMaxed ? 'No levels left' : `${remaining} levels left`}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (type === 'equipment') applyEquipmentFilters();
+}
+
+function getItemDisplayName(type, item, itemId, index) {
+  if (itemId !== null && names[type] && names[type][itemId]) return names[type][itemId];
+
+  const rawName = item && (item.name ?? item.title ?? item.label ?? item.heroName ?? item.unitName ?? item.spellName ?? item.typeName);
+  if (typeof rawName === 'string' && rawName.trim()) return rawName.trim();
+
+  if (type === 'heroes') {
+    const inferredHero = inferHeroNameByIndex(index);
+    if (inferredHero) return inferredHero;
+  }
+
+  const fallbackTypeName = singularTypeNames[type] || 'item';
+  return `${fallbackTypeName} #${itemId ?? 'unknown'}`;
+}
+
+function inferHeroNameByIndex(index) {
+  const byOrder = ['Barbarian King', 'Archer Queen', 'Grand Warden', 'Minion Prince', 'Royal Champion', 'Battle Machine', 'Battle Copter'];
+  return byOrder[index] || null;
+}
+
+function getItemMaxLevel(type, item, townHallLevel, builderHallLevel, village) {
+  const itemId = getEffectiveItemId(type, item);
+  const th = toPositiveInt(townHallLevel);
+  const bh = toPositiveInt(builderHallLevel);
+  const explicitMax = getExplicitMaxLevel(item);
+
+  if (village === 'builder') {
+    const builderMax = getBuilderBaseMaxLevel(type, item, itemId, bh, explicitMax);
+    if (builderMax !== null) return builderMax;
+  }
+
+  if (!th) return explicitMax ?? maxLevels[type];
+
+  if (type === 'heroes') {
+    const hall = heroHallLevelByTownHall[th];
+    const caps = heroMaxByHeroHall[itemId];
+    if (!hall || !caps) return explicitMax ?? maxLevels[type];
+    return caps[Math.min(hall, caps.length - 1)] || explicitMax || maxLevels[type];
+  }
+
+  if (type === 'troops') {
+    const lab = labLevelByTownHall[th];
+    const caps = troopMaxByLabLevel[itemId];
+    if (!lab || !caps) return explicitMax ?? maxLevels[type];
+    return caps[Math.min(lab, caps.length - 1)] || explicitMax || maxLevels[type];
+  }
+
+  if (type === 'spells') {
+    const byNameCap = getSpellCapByNameAndTownHall(item, th);
+    if (byNameCap !== null) return byNameCap;
+
+    const lab = labLevelByTownHall[th];
+    const caps = spellMaxByLabLevel[itemId];
+    if (!lab || !caps) return explicitMax ?? maxLevels[type];
+    return caps[Math.min(lab, caps.length - 1)] || explicitMax || maxLevels[type];
+  }
+
+  if (type === 'equipment') {
+    const blacksmith = blacksmithLevelByTownHall[th];
+    if (!blacksmith) return explicitMax ?? 0;
+    const commonCapByBlacksmith = { 1: 9, 2: 9, 3: 12, 4: 12, 5: 15, 6: 15, 7: 18, 8: 18, 9: 18 };
+    const epicCapByBlacksmith = { 1: 12, 2: 12, 3: 15, 4: 15, 5: 18, 6: 18, 7: 21, 8: 24, 9: 27 };
+    const commonCap = commonCapByBlacksmith[blacksmith] || 0;
+    const epicCap = epicCapByBlacksmith[blacksmith] || commonCap;
+    const rarity = getEquipmentRarity(item, itemId);
+    const thCap = rarity === 'epic' ? epicCap : commonCap;
+    return thCap || explicitMax || 0;
+  }
+
+  return explicitMax ?? maxLevels[type];
+}
+
+function getEffectiveItemId(type, item) {
+  const direct = getItemId(item);
+  if (direct !== null) return direct;
+  return inferItemIdByName(type, item);
+}
+
+function inferItemIdByName(type, item) {
+  const raw = item && (item.name ?? item.title ?? item.label ?? item.heroName ?? item.unitName ?? item.spellName ?? item.typeName);
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+
+  const normalizedRaw = normalizeNameToken(raw);
+  const normalizedKey = normalizedRaw.replace(/\s+/g, '');
+
+  if (type === 'heroes' && heroNameAliases[normalizedKey]) return heroNameAliases[normalizedKey];
+  if (type === 'troops' && troopNameAliases[normalizedKey]) return troopNameAliases[normalizedKey];
+  if (type === 'equipment' && equipmentNameAliases[normalizedKey]) return equipmentNameAliases[normalizedKey];
+
+  const table = names[type] || {};
+
+  for (const [id, label] of Object.entries(table)) {
+    const normalizedLabel = normalizeNameToken(label);
+    if (normalizedRaw === normalizedLabel) return Number(id);
+    if (normalizedRaw.startsWith(normalizedLabel + ' ')) return Number(id);
+    if ((normalizedRaw + ' ').includes(normalizedLabel + ' ')) return Number(id);
+  }
+
+  return null;
+}
+
+function getSpellCapByNameAndTownHall(item, townHallLevel) {
+  const raw = item && (item.name ?? item.title ?? item.label ?? item.spellName ?? item.typeName);
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+
+  const normalized = normalizeNameToken(raw).replace(/\s+/g, '');
+  const aliasKey = spellNameAliases[normalized];
+  if (!aliasKey) return null;
+
+  return getNearestCapByLevel(spellMaxByTownHallByName[aliasKey], townHallLevel);
+}
+
+function getEquipmentRarity(item, itemId) {
+  const rawRarity = item && (item.rarity ?? item.tier ?? item.quality);
+  const rarity = typeof rawRarity === 'string' ? rawRarity.toLowerCase() : '';
+  if (rarity.includes('epic')) return 'epic';
+  if (rarity.includes('common')) return 'common';
+
+  if (epicEquipmentIds.has(itemId)) return 'epic';
+
+  const rawName = String(item && (item.name ?? item.title ?? item.label ?? item.typeName ?? '')).toLowerCase();
+  if (epicEquipmentNameHints.some(hint => rawName.includes(hint))) return 'epic';
+
+  return 'common';
+}
+
+function getEquipmentOwnerHero(item, itemId) {
+  if (typeof item?._ownerHero === 'string' && item._ownerHero.trim()) return item._ownerHero.trim();
+
+  const rawOwner = item && (item.heroName ?? item.hero ?? item.ownerHero ?? item.owner ?? item.character ?? item.assignedHero);
+  if (typeof rawOwner === 'string' && rawOwner.trim()) return rawOwner.trim();
+
+  if (equipmentHeroById[itemId]) return equipmentHeroById[itemId];
+
+  const rawName = normalizeNameToken(item && (item.name ?? item.title ?? item.label ?? item.typeName ?? ''));
+  if (rawName.includes('king')) return 'Barbarian King';
+  if (rawName.includes('queen')) return 'Archer Queen';
+  if (rawName.includes('warden')) return 'Grand Warden';
+  if (rawName.includes('champion')) return 'Royal Champion';
+  if (rawName.includes('prince')) return 'Minion Prince';
+
+  return 'Unknown Hero';
+}
+
+function populateEquipmentHeroFilter(items) {
+  const select = document.getElementById('equipment-hero-filter');
+  if (!select) return;
+
+  const current = select.value;
+  const heroes = [];
+  const seen = new Set();
+
+  for (const item of items) {
+    const hero = getEquipmentOwnerHero(item, getItemId(item));
+    if (!hero || seen.has(hero)) continue;
+    seen.add(hero);
+    heroes.push(hero);
+  }
+
+  const order = ['Barbarian King', 'Archer Queen', 'Grand Warden', 'Royal Champion', 'Minion Prince', 'Battle Machine', 'Battle Copter', 'Unknown Hero'];
+  heroes.sort((a, b) => {
+    const ia = order.indexOf(a);
+    const ib = order.indexOf(b);
+    if (ia === -1 && ib === -1) return a.localeCompare(b);
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+
+  const filteredHeroes = heroes.filter(hero => hero !== 'Unknown Hero' || heroes.length === 1);
+  select.innerHTML = '<option value="">All Heroes</option>' +
+    filteredHeroes.map(hero => `<option value="${hero.toLowerCase()}">${hero}</option>`).join('');
+
+  if (current && [...select.options].some(o => o.value === current)) {
+    select.value = current;
+  }
+}
+
+function applyEquipmentFilters() {
+  const searchEl = document.getElementById('equipment-search');
+  const heroEl = document.getElementById('equipment-hero-filter');
+  if (!searchEl || !heroEl) return;
+
+  const query = searchEl.value.toLowerCase();
+  const heroFilter = heroEl.value.toLowerCase();
+  const cards = document.querySelectorAll('#equipment .item-card');
+
+  cards.forEach(card => {
+    const matchName = card.getAttribute('data-name').includes(query);
+    const cardHero = card.getAttribute('data-hero') || '';
+    const matchHero = !heroFilter || cardHero === heroFilter;
+    card.style.display = matchName && matchHero ? 'block' : 'none';
+  });
+}
+
+function updateTabCounts() {
+  const heroes = getItemsByType('heroes').length;
+  const troops = getItemsByType('troops').length;
+  const spells = getItemsByType('spells').length;
+  const equipment = getItemsByType('equipment').length;
+  const overview = heroes + troops + spells + equipment;
+
+  setCount('overview', overview);
+  setCount('heroes', heroes);
+  setCount('troops', troops);
+  setCount('spells', spells);
+  setCount('equipment', equipment);
+}
+
+function setCount(type, value) {
+  const el = document.getElementById('count-' + type);
+  if (el) el.textContent = String(value);
+}
+
+function normalizeNameToken(value) {
+  return String(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b(spell|troop|hero|heroes|unit|equipment)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getBuilderBaseMaxLevel(type, item, itemId, builderHallLevel, explicitMax) {
+  if (!builderHallLevel) return explicitMax;
+
+  if (type === 'heroes') {
+    const builderHeroMaxByBh = {
+      28000003: { 5: 15, 6: 20, 7: 25, 8: 30, 9: 35, 10: 35 }, // Battle Machine
+      28000004: { 8: 15, 9: 25, 10: 35 } // Battle Copter
+    };
+    const heroCaps = builderHeroMaxByBh[itemId];
+    if (heroCaps) {
+      const cap = getNearestCapByLevel(heroCaps, builderHallLevel);
+      return cap ?? explicitMax;
+    }
+    return explicitMax;
+  }
+
+  if (type === 'troops') {
+    const troopCaps = builderTroopMaxByBhById[itemId];
+    if (troopCaps) {
+      const cap = getNearestCapByLevel(troopCaps, builderHallLevel);
+      return cap ?? explicitMax;
+    }
+
+    // Fallback BH-tier cap when no per-troop mapping exists.
+    const genericBuilderTroopCapByBh = { 3: 10, 4: 12, 5: 14, 6: 16, 7: 17, 8: 18, 9: 19, 10: 20 };
+    const cap = getNearestCapByLevel(genericBuilderTroopCapByBh, builderHallLevel);
+    return cap ?? explicitMax;
+  }
+
+  return explicitMax;
+}
+
+function getNearestCapByLevel(mapObj, level) {
+  if (!mapObj || !level) return null;
+  const keys = Object.keys(mapObj).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  let best = null;
+  for (const key of keys) {
+    if (level >= key) best = mapObj[key];
+  }
+  return best;
+}
+
+function getItemId(item) {
+  if (!item || typeof item !== 'object') return null;
+
+  const direct = coerceGameEntityId(item.data ?? item.id ?? item.itemId ?? item.unitId ?? item.heroId ?? item.hero_id ?? item.characterId ?? item.character_id);
+  if (direct !== null) return direct;
+
+  for (const [key, value] of Object.entries(item)) {
+    const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const looksLikeIdKey = normalizedKey.includes('id') ||
+      normalizedKey.includes('data') ||
+      normalizedKey.endsWith('type');
+    const looksLikeLevelKey = normalizedKey.includes('lvl') ||
+      normalizedKey.includes('level') ||
+      normalizedKey.includes('current');
+    if (looksLikeLevelKey) continue;
+    if (!looksLikeIdKey) continue;
+
+    const fromValue = extractNumericId(value);
+    if (fromValue !== null) return fromValue;
+  }
+
+  return null;
+}
+
+function getItemLevel(item) {
+  if (!item || typeof item !== 'object') return 0;
+  const value = item.lvl ?? item.level ?? item.currentLevel;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.round(num);
+}
+
+function getExplicitMaxLevel(item) {
+  if (!item || typeof item !== 'object') return null;
+  return toPositiveInt(item.maxLevel ?? item.max_level ?? item.maxLvl ?? item.max_lvl ?? item.cap);
+}
+
+function getItemsByType(type) {
+  if (!gameData || typeof gameData !== 'object') return [];
+
+  if (type === 'equipment') {
+    return getEquipmentItems();
+  }
+
+  const keys = getVillageKeysByType(type);
+  let items = [];
+
+  if (selectedVillages.home) {
+    items = items.concat(readFromKeys(keys.home));
+  }
+  if (selectedVillages.builder) {
+    items = items.concat(readFromKeys(keys.builder));
+  }
+
+  if (!items.length) {
+    const combined = readFromKeys(keys.combined);
+    if (combined.length) {
+      items = combined.filter(item => {
+        const village = getVillageFromItem(type, item);
+        if (village === 'builder') return selectedVillages.builder;
+        return selectedVillages.home;
+      });
+    }
+  }
+
+  return items.filter(item => {
+    const village = getVillageFromItem(type, item);
+    const isVillageSelected = village === 'builder' ? selectedVillages.builder : selectedVillages.home;
+    if (!isVillageSelected) return false;
+    return isItemUnlockedForVillage(type, item, village);
+  });
+}
+
+function getEquipmentItems() {
+  const keys = getVillageKeysByType('equipment');
+  let items = [];
+
+  if (selectedVillages.home) {
+    items = items.concat(readFromKeys(keys.home));
+  }
+  if (selectedVillages.builder) {
+    items = items.concat(readFromKeys(keys.builder));
+  }
+
+  if (!items.length) {
+    const combined = readFromKeys(keys.combined);
+    if (combined.length) {
+      items = combined;
+    }
+  }
+
+  items = items.concat(extractEquipmentFromHeroCollections());
+
+  return items.filter(item => {
+    const village = getVillageFromItem('equipment', item);
+    const isVillageSelected = village === 'builder' ? selectedVillages.builder : selectedVillages.home;
+    if (!isVillageSelected) return false;
+    return isItemUnlockedForVillage('equipment', item, village);
+  });
+}
+
+function extractEquipmentFromHeroCollections() {
+  const out = [];
+  const heroItems = [];
+
+  if (selectedVillages.home) {
+    heroItems.push(...readFromKeys(['heroes', 'hero']));
+  }
+  if (selectedVillages.builder) {
+    heroItems.push(...readFromKeys(['heroes2', 'builderHeroes', 'builder_heroes']));
+  }
+
+  for (const hero of heroItems) {
+    const equipmentList = normalizeList(hero && hero.equipment);
+    if (!equipmentList.length) continue;
+
+    const ownerHero = getHeroDisplayName(hero);
+    const heroVillage = getVillageFromItem('heroes', hero);
+
+    for (const eq of equipmentList) {
+      if (!eq || typeof eq !== 'object') continue;
+      out.push({
+        ...eq,
+        _ownerHero: ownerHero,
+        _village: heroVillage
+      });
+    }
+  }
+
+  return out;
+}
+
+function getHeroDisplayName(hero) {
+  const heroId = getEffectiveItemId('heroes', hero);
+  if (heroId !== null && names.heroes[heroId]) return names.heroes[heroId];
+
+  const raw = hero && (hero.name ?? hero.title ?? hero.label ?? hero.heroName);
+  if (typeof raw === 'string' && raw.trim()) return raw.trim();
+
+  return 'Unknown Hero';
+}
+
+function getVillageKeysByType(type) {
+  if (type === 'heroes') {
+    return {
+      home: ['heroes', 'hero'],
+      builder: ['heroes2', 'builderHeroes', 'builder_heroes'],
+      combined: ['heroes', 'hero']
+    };
+  }
+  if (type === 'troops') {
+    return {
+      home: ['units', 'troops'],
+      builder: ['units2', 'troops2', 'builderTroops', 'builder_troops'],
+      combined: ['units', 'troops']
+    };
+  }
+  if (type === 'spells') {
+    return {
+      home: ['spells', 'magic'],
+      builder: ['spells2', 'builderSpells', 'builder_spells'],
+      combined: ['spells', 'magic']
+    };
+  }
+  if (type === 'equipment') {
+    return {
+      home: ['equipment', 'heroEquipment', 'hero_equipment'],
+      builder: ['equipment2', 'builderEquipment', 'builder_equipment'],
+      combined: ['equipment', 'heroEquipment', 'hero_equipment']
+    };
+  }
+  return { home: [type], builder: [`${type}2`], combined: [type] };
+}
+
+function readFromKeys(keys) {
+  const out = [];
+  for (const key of keys) {
+    out.push(...normalizeList(gameData[key]));
+  }
+  return out;
+}
+
+function getVillageFromItem(type, item) {
+  if (item && typeof item._village === 'string') {
+    const v = item._village.toLowerCase();
+    if (v.includes('builder') || v.includes('night')) return 'builder';
+    return 'home';
+  }
+
+  const raw = item && (item.village ?? item.base ?? item.mode ?? item.villageType ?? item.village_type);
+  const value = typeof raw === 'string' ? raw.toLowerCase() : '';
+  if (value.includes('builder') || value.includes('night')) return 'builder';
+
+  if (type === 'heroes') {
+    const id = getItemId(item);
+    if (id === 28000003 || id === 28000004) return 'builder';
+    if (id === 28000000 || id === 28000001 || id === 28000002 || id === 28000005 || id === 28000006) return 'home';
+
+    const name = String(item && (item.name ?? item.title ?? item.label ?? item.heroName ?? ''))
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, ' ');
+    if (name.includes('battle machine') || name.includes('battle copter')) return 'builder';
+    if (name.includes('barbarian king') || name.includes('archer queen') || name.includes('grand warden') || name.includes('royal champion') || name.includes('minion prince')) return 'home';
+  }
+
+  return 'home';
+}
+
+function isItemUnlockedForVillage(type, item, village) {
+  if (village !== 'builder') return true;
+
+  const bh = getBuilderHallLevel(gameData);
+  if (!bh) return true;
+
+  const explicitReq = toPositiveInt(
+    item && (
+      item.builderHallRequired ??
+      item.builder_hall_required ??
+      item.requiredBuilderHall ??
+      item.required_builder_hall ??
+      item.unlockBuilderHall ??
+      item.unlock_builder_hall
+    )
+  );
+  if (explicitReq !== null) return bh >= explicitReq;
+
+  const itemId = getItemId(item);
+  if (type === 'heroes') {
+    const req = builderHeroUnlockById[itemId];
+    if (req) return bh >= req;
+  }
+  if (type === 'troops') {
+    const req = builderTroopUnlockById[itemId];
+    if (req) return bh >= req;
+  }
+
+  return true;
+}
+
+function normalizeList(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function extractNumericId(value) {
+  const direct = coerceGameEntityId(value);
+  if (direct !== null) return direct;
+
+  if (typeof value === 'string') {
+    const match = value.match(/\d{7,}/);
+    if (match) return coerceGameEntityId(match[0]);
+  }
+
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const nested = coerceGameEntityId(value.id ?? value.data ?? value.value ?? value.typeId ?? value.type_id);
+    if (nested !== null) return nested;
+  }
+
+  return null;
+}
+
+function coerceGameEntityId(value) {
+  const num = toPositiveInt(value);
+  if (num === null) return null;
+  if (num < 1000000) return null;
+  return num;
+}
+
+function switchTab(ev, tab) {
+  document.querySelectorAll('.tab-content').forEach(e => e.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(e => e.classList.remove('active'));
+  document.getElementById(tab).classList.add('active');
+  if (ev && ev.currentTarget) ev.currentTarget.classList.add('active');
+}
+
+function filterList(type) {
+  const input = document.getElementById(type + '-search');
+  const query = input ? input.value.toLowerCase() : '';
+  const cards = document.querySelectorAll(`#${type} .item-card`);
+  cards.forEach(card => {
+    card.style.display = card.getAttribute('data-name').includes(query) ? 'block' : 'none';
+  });
+}
+
+function initUX() {
+  const pasteEl = document.getElementById('json-paste');
+  const saved = localStorage.getItem(PASTED_JSON_KEY);
+  if (saved) {
+    pasteEl.value = saved;
+    parseAndRender(saved);
+  }
+
+  pasteEl.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      loadPastedJson();
+    }
+  });
+
+  updateTabCounts();
+}
+
+initUX();
+</script>
+</body>
+</html>
